@@ -1,27 +1,42 @@
 name: RainyRecipe
 version: '${version}'
 main: top.rainydrm.BukkitRainyRecipe
-api-version: 1.20
-permissions:
-  RainyRecipe.*:
-    description: Rainy配方
-    default: op
-    children:
-      - RainyRecipe.add
-  #    - RainyRecipe.delete
-  #    - RainyRecipe.list
-  RainyRecipe.add:
-    description: 添加配方
-    default: op
-  RainyRecipe.delete:
-    description: 删除配方
-    default: false
-  RainyRecipe.list:
-    description: 配方列表
-    default: false
+api-version: '1.20'
+description: 通过命令配置自定义有序/无序合成配方，支持 Minecraft 1.20.1+。
 
-#注册插件需要用到的指令
 commands:
   RainyRecipe:
-    description: 添加配方命令
+    description: 管理 RainyRecipe 自定义合成配方
+    usage: /rainyrecipe help
+    aliases:
+      - rr
 
+permissions:
+  RainyRecipe.*:
+    description: RainyRecipe 的全部管理权限
+    default: op
+    children:
+      RainyRecipe.add: true
+      RainyRecipe.addshapeless: true
+      RainyRecipe.delete: true
+      RainyRecipe.list: true
+      RainyRecipe.info: true
+      RainyRecipe.reload: true
+  RainyRecipe.add:
+    description: 添加有序配方
+    default: op
+  RainyRecipe.addshapeless:
+    description: 添加无序配方
+    default: op
+  RainyRecipe.delete:
+    description: 删除本插件的配方
+    default: op
+  RainyRecipe.list:
+    description: 查看配方列表
+    default: op
+  RainyRecipe.info:
+    description: 查看配方详情
+    default: op
+  RainyRecipe.reload:
+    description: 重载配方与语言数据
+    default: op
