@@ -55,3 +55,6 @@ __pycache__/
 /tools/language_smoke_test.py
 /docs/smoke-results.md
 /docs/language-smoke-results.md
+
+### Local community release post (not for git) ###
+/RainyRecipe-社区发布说明.md
