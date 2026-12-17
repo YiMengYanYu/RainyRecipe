@@ -1,12 +1,13 @@
 package top.rainydrm
 
+import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.command.PluginCommand
 import org.bukkit.plugin.java.JavaPlugin
 import top.rainydrm.command.RainyRecipeCommand
 import top.rainydrm.config.RecipeConfig
 import top.rainydrm.lang.AliasLoader
-import top.rainydrm.lang.LanguageFetchResult
+import top.rainydrm.lang.LanguageLoadResult
 import top.rainydrm.lang.LanguageService
 import top.rainydrm.lang.MaterialCatalog
 import top.rainydrm.recipe.RecipeService
@@ -25,18 +26,17 @@ class BukkitRainyRecipe : JavaPlugin() {
         catalog = MaterialCatalog(logger)
         ensureUserAliasFile()
         reloadCustomAliases()
+        languageService = LanguageService(logger, dataFolder)
+        loadLanguageData()
 
         recipeConfig = RecipeConfig(dataFolder, logger)
         recipeService = RecipeService(this, recipeConfig, catalog, logger)
-        languageService = LanguageService(this, logger, dataFolder)
-
         val report = recipeService.reload()
         logger.info(
-            "RainyRecipe 已启用：成功 ${report.successCount} 个配方，失败 ${report.failureCount} 个，等待语言数据 ${report.pendingCount} 个"
+            "RainyRecipe 已启用：成功 ${report.successCount} 个配方，失败 ${report.failureCount} 个"
         )
 
         registerCommand()
-        requestLanguageData()
     }
 
     override fun onDisable() {
@@ -89,27 +89,26 @@ class BukkitRainyRecipe : JavaPlugin() {
         }
     }
 
+    private fun loadLanguageData() {
+        when (val result = languageService.load(Bukkit.getBukkitVersion())) {
+            is LanguageLoadResult.Success -> catalog.applyLanguage(result.data.translations)
+            is LanguageLoadResult.Failure -> logger.warning(
+                "${result.reason}。可将手动 zh_cn.json 放入 ${dataFolder.path} 后执行 /rainyrecipe reload。"
+            )
+        }
+    }
+
     /**
      * /rainyrecipe reload：
-     *  1. 重新读取用户别名和手动 zh_cn.json/版本缓存（只读本地文件）；
-     *  2. 没有本地语言数据时启动异步下载，不卡主线程；
-     *  3. 先移除本插件已注册的配方，再重新加载配置并报告数量。
+     *  1. 重读用户别名、内置压缩语言包及可选的手动 zh_cn.json（全部为本地数据）；
+     *  2. 先移除本插件已注册的配方，再重新加载配置并报告成功/失败数量。
      */
     private fun reloadAll(sender: CommandSender) {
         reloadCustomAliases()
-        when (val local = languageService.loadLocalSynchronously()) {
-            is LanguageFetchResult.Success -> {
-                catalog.applyLanguage(local.data.translations)
-                logger.info("使用${local.origin}重新加载语言数据")
-            }
-            is LanguageFetchResult.Failure -> {
-                logger.info("重载时未找到可用的本地语言数据：${local.reason}；将异步尝试获取")
-                requestLanguageData()
-            }
-        }
+        loadLanguageData()
         val report = recipeService.reload()
         sender.sendMessage(
-            "${RainyRecipeCommand.PREFIX}重载完成：成功 ${report.successCount} 个，失败 ${report.failureCount} 个，等待语言数据 ${report.pendingCount} 个。"
+            "${RainyRecipeCommand.PREFIX}重载完成：成功 ${report.successCount} 个，失败 ${report.failureCount} 个。"
         )
         if (report.failureCount > 0) {
             for (problem in report.problems.take(5)) {
@@ -117,28 +116,6 @@ class BukkitRainyRecipe : JavaPlugin() {
             }
             if (report.problems.size > 5) {
                 sender.sendMessage("${RainyRecipeCommand.PREFIX}其余失败详情见控制台日志。")
-            }
-        }
-    }
-
-    private fun requestLanguageData() {
-        languageService.fetchAsync { result ->
-            when (result) {
-                is LanguageFetchResult.Success -> {
-                    catalog.applyLanguage(result.data.translations)
-                    logger.info("中文语言数据就绪，来源：${result.origin}")
-                    if (recipeService.lastReport.pendingCount > 0) {
-                        val report = recipeService.reload()
-                        logger.info(
-                            "语言数据就绪后已自动重载配方：成功 ${report.successCount} 个，失败 ${report.failureCount} 个，仍等待 ${report.pendingCount} 个"
-                        )
-                    }
-                }
-                is LanguageFetchResult.Failure -> {
-                    logger.warning(
-                        "${result.reason}；插件继续运行，英文 ID 仍可使用。可将 zh_cn.json 放入 ${dataFolder.path} 后执行 /rainyrecipe reload。"
-                    )
-                }
             }
         }
     }

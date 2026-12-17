@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Fetch Mojang's official zh_cn.json for one or more Minecraft versions.
 
-The cache layout mirrors .tools/lang/<version>.json so the aliases generator
-and the smoke-test preparation script can run without touching the plugin's
-own cache.
+The cache layout mirrors .tools/lang/<version>.json so build_bundled_lang.py
+and the aliases generator can reuse the downloaded official files.
 """
 from __future__ import annotations
 

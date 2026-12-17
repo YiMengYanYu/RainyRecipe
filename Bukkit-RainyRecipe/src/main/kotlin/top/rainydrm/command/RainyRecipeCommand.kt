@@ -135,7 +135,7 @@ class RainyRecipeCommand(
             if (normalized != null && config.hasRecipe(normalized)) {
                 sendErrorWithUsage(
                     sender,
-                    "配方 [$normalized] 尚未加载完成（可能正在等待语言数据或配置有误，请查看控制台日志或执行 /rainyrecipe reload）",
+                    "配方 [$normalized] 尚未加载完成（配置可能有误，请查看控制台日志或执行 /rainyrecipe reload）",
                     USAGE_INFO,
                 )
             } else {

@@ -15,7 +15,6 @@ import top.rainydrm.model.RawRecipeEntry
 import top.rainydrm.model.RecipeDefinition
 import top.rainydrm.model.RecipeLayout
 import top.rainydrm.model.RecipeType
-import top.rainydrm.util.PendingLanguageException
 import top.rainydrm.util.RecipeException
 import top.rainydrm.util.RecipeKeys
 import top.rainydrm.util.RecipeParser
@@ -30,9 +29,7 @@ data class OperationResult(
 data class ReloadReport(
     val successCount: Int,
     val failureCount: Int,
-    val pendingCount: Int,
     val problems: List<String>,
-    val pendingNames: List<String>,
 )
 
 data class RecipeSummary(
@@ -56,9 +53,6 @@ class RecipeService(
     private val registeredKeys = LinkedHashMap<String, NamespacedKey>()
     private val definitions = LinkedHashMap<String, RecipeDefinition>()
 
-    var lastReport: ReloadReport = ReloadReport(0, 0, 0, emptyList(), emptyList())
-        private set
-
     fun reload(): ReloadReport {
         unregisterAll()
         definitions.clear()
@@ -67,7 +61,7 @@ class RecipeService(
         if (configError != null) {
             logger.warning("加载配方配置失败：$configError")
             val problems = listOf(configError)
-            return ReloadReport(0, 1, 0, problems, emptyList()).also { lastReport = it }
+            return ReloadReport(0, 1, problems)
         }
 
         val read = config.readEntries()
@@ -80,8 +74,6 @@ class RecipeService(
 
         var success = 0
         var failure = read.problems.size
-        var pending = 0
-        val pendingNames = mutableListOf<String>()
         val resolvedLegacy = mutableListOf<RecipeDefinition>()
 
         for (entry in read.entries) {
@@ -100,10 +92,6 @@ class RecipeService(
                 revealToOnlinePlayers(key)
                 success++
                 if (!entry.isFullyResolved) resolvedLegacy.add(definition)
-            } catch (e: PendingLanguageException) {
-                pending++
-                pendingNames.add(entry.name)
-                logger.info("配方 [${entry.name}] 暂时跳过：${e.message}；中文语言数据就绪后会自动重新加载")
             } catch (e: Exception) {
                 failure++
                 val reason = e.message ?: e.javaClass.simpleName
@@ -120,9 +108,8 @@ class RecipeService(
                 logger.warning(text)
             }
         }
-        val report = ReloadReport(success, failure, pending, problems, pendingNames)
-        lastReport = report
-        logger.info("配方加载完成：成功 $success 个，失败 $failure 个，等待语言数据 $pending 个")
+        val report = ReloadReport(success, failure, problems)
+        logger.info("配方加载完成：成功 $success 个，失败 $failure 个")
         return report
     }
 
@@ -290,9 +277,6 @@ class RecipeService(
                 }
                 is NameResolution.Ambiguous -> throw RecipeException(ambiguousMessage("产物", rawProduct, result.candidates))
                 is NameResolution.NotFound -> {
-                    if (!catalog.hasLanguage()) {
-                        throw PendingLanguageException("产物 [$rawProduct] 需要中文语言数据才能解析")
-                    }
                     throw RecipeException("产物 [$rawProduct] 不存在或不是可合成物品")
                 }
             }
@@ -455,9 +439,6 @@ class RecipeService(
             }
             is NameResolution.Ambiguous -> throw RecipeException(ambiguousMessage("$location 的原料", rawName, result.candidates))
             is NameResolution.NotFound -> {
-                if (!catalog.hasLanguage()) {
-                    throw PendingLanguageException("$location 的原料 [$rawName] 需要中文语言数据才能解析")
-                }
                 throw RecipeException("$location 的原料 [$rawName] 不存在或不是可合成物品")
             }
         }
@@ -472,12 +453,7 @@ class RecipeService(
             }
             is NameResolution.Ambiguous -> throw RecipeException(ambiguousMessage(location, rawName, result.candidates))
             is NameResolution.NotFound -> {
-                val hint = if (!catalog.hasLanguage()) {
-                    "（中文语言数据尚未加载，可放入 zh_cn.json 后执行 /rainyrecipe reload）"
-                } else {
-                    ""
-                }
-                throw RecipeException("$location [$rawName] 不存在或不是可合成物品$hint")
+                throw RecipeException("$location [$rawName] 不存在或不是可合成物品")
             }
         }
     }

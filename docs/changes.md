@@ -19,13 +19,13 @@
 
 1. `compileOnly` 依赖改为 `org.spigotmc:spigot-api:1.20.1-R0.1-SNAPSHOT`；已用 `javap` 确认生成类主版本 61（Java 17）。
 2. Kotlin toolchain 改为 17；`plugin.yml` 的 `api-version` 改为带引号的 `'1.20'`。
-3. 删除硬编码 `MaterialMap.kt`。中文物品名改为读取 Mojang 官方语言数据：
-   - `MojangLanguageClient` 按 `version_manifest_v2.json → 版本 JSON → assetIndex → minecraft/lang/zh_cn.json hash → resources.download.minecraft.net` 下载，校验 size 和 SHA-1；
-   - `LanguageService` 先读手动 `zh_cn.json`，再读 `lang/zh_cn-<版本>.json`；都没有才在异步线程下载，文件读写/解析不在主线程；
-   - 回主线程后 `MaterialCatalog.applyLanguage` 使用 `Material.matchMaterial` 对应 `item.minecraft.*` / `block.minecraft.*`，只保留可物品；
-   - 失败时记录原因，插件继续启用，英文 ID 可用；`/rainyrecipe reload` 可读取管理员手动放入的 `zh_cn.json`；
-   - 旧配置仅中文且语言未就绪时进入 `pending`（等待语言数据），不删除、不计为坏配置，语言数据就绪后自动 `reload`。
-   - Paper 26.x 的 `Bukkit.getBukkitVersion()` 形如 `26.1.1.build.29-R0.1-SNAPSHOT`，`LanguageService.extractMinecraftVersion` 会截出 Mojang 清单中的 `26.1.1` 再请求语言数据；该提取有单元测试覆盖。
+3. 删除硬编码 `MaterialMap.kt`。中文物品名改为读取**内置的全版本离线语言包**，不再联网下载：
+   - `tools/build_bundled_lang.py` 从 Mojang 获取 1.20.1 及以上全部正式版的官方 `zh_cn.json`（SHA-1/大小校验），只保留 `item.minecraft.*` / `block.minecraft.*`，按语义版本排序；
+   - 合并格式 `lang/zh_cn_versions.json.gz`：`baseVersion` + `versions`（24 个版本标记）+ `base`（公共译名只存一份）+ `overrides`（仅保存相对上一版本新增/修改/删除的键，`null` 表示删除）；当前获取的 24 个版本官方文件一致，完整包仅约 26 KB；
+   - `BundledLanguagePack` 在运行时提取 `Bukkit.getBukkitVersion()` 中的 Minecraft 版本（兼容 Paper 26.x 的 `26.1.1.build.29-R0.1-SNAPSHOT`），选择不高于服务端的最高版本标记并应用增量；
+   - `LanguageService` 只读内置 gzip 资源与可选的手动 `plugins/RainyRecipe/zh_cn.json` 覆盖文件，**启动与 `/rainyrecipe reload` 均不发起任何网络请求**；手动文件损坏时记录警告并继续使用内置包；
+   - `MaterialCatalog.applyLanguage` 使用 `Material.matchMaterial` 对应译名并只保留当前服务端 `isItem && 非 AIR` 物品；
+   - 原联网客户端、异步下载、版本磁盘缓存及“等待语言数据”的 `pending` 状态已全部删除；内置包没有语言缺失窗口，解析不到的名称按真实坏配置处理。
 4. 保留旧中文名：
    - `tools/generate_aliases.py` 解析旧映射（取旧 `HashBiMap` 最后一次赋值），与官方 `zh_cn.json` 和 Spigot 1.20.4 有效物品表比对；
    - 结果为 1382 个旧名称中 1253 个指向有效物品：1195 个由官方译名直接覆盖，58 个写入 `aliases_zh.yml`，129 个旧非物品按 P0 移除；
@@ -42,7 +42,7 @@
 - 删除 `guava`、`fastjson2` 依赖；JSON 使用服务端自带 Gson API，别名/配置用 Bukkit `YamlConfiguration`；不再使用 `BiMap`。
 - Shadow 插件升级到 `com.gradleup.shadow:9.6.1`，Kotlin 标准库 relocate 到 `top.rainydrm.libs.kotlin`，正式 jar 约 1.9 MB 且不再带 `kotlin/` 原始包。
 - 清理子模块重复仓库、`mavenLocal()`；根构建脚本不再应用无用的 Kotlin 插件/Java 11 toolchain；构建统一使用 Gradle 9.6.1。
-- 删除 `Ce.kt` 与旧 `RecipeUtil.kt`，新增解析器、名称校验、名称解析、别名资源、语言 JSON、配置持久化/回滚/迁移单元测试。
+- 删除 `Ce.kt` 与旧 `RecipeUtil.kt`，新增解析器、名称校验、名称解析、别名资源、内置语言包版本标记/增量/手动覆盖、配置持久化/回滚/迁移单元测试。
 - `RecipeUtil` 旧结构由 `RecipeParser`/`RecipeLayout`（单个 3×3 模型）取代；`BukkitRainyRecipe.getInstance()` 与 `ConfigUtil`/`RecipeConfig` 的全局 object 单例全部移除，依赖通过构造参数注入。
 - 删除 Tab 补全中的 `info` 日志；所有日志使用插件 `logger`；`Bukkit.getLogger()` 不再使用。
 - 命令消息统一前缀 `[RainyRecipe]`、中文说明和带示例的用法；未知子命令显示帮助；错误输入不会打堆栈。
@@ -63,25 +63,25 @@
 
 ## 测试与辅助设施
 
-- 仓库内只提交单元测试（`Bukkit-RainyRecipe/src/test`）以及 `tools/fetch_mojang_lang.py`、`tools/generate_aliases.py`、`tools/analyze_old_map.py` 这三个别名审计/生成工具。
+- 仓库内只提交单元测试（`Bukkit-RainyRecipe/src/test`）以及 `tools/fetch_mojang_lang.py`、`tools/build_bundled_lang.py`、`tools/generate_aliases.py`、`tools/analyze_old_map.py` 这几个语言包/别名构建与审计工具。
 - 冒烟测试相关的辅助校验插件、驱动脚本、语言模拟脚本、服务端缓存和结果文件全部仅保存在本地，已加入 `.gitignore`，不提交到 git，也不打进正式 jar。单元测试与冒烟测试的结果如下所示。
 
 ## 自主改动（第 7 节）
 
 1. **原子保存与内存回滚**：任务书只要求 add 保存失败回滚服务端注册；实现同时让 `RecipeConfig.setRecipe`/`removeRecipe` 保存失败时回滚内存 YAML，并用同目录临时文件原子替换，降低 Windows/Linux 断电写坏配置的概率。
-2. **旧配置自动补写 ID**：任务书要求“保存时保留中文字段并另存 ID”；实现会在旧配置成功加载后主动补写，使下一次启动即使无网络/无语言文件也能直接加载。失败只记警告，不删除原配置。
+2. **旧配置自动补写 ID**：任务书要求“保存时保留中文字段并另存 ID”；实现会在旧配置成功加载后主动补写，使下一次启动不依赖中文名解析，直接用保存的英文 ID 加载。失败只记警告，不删除原配置。
 3. **别名目标支持候选列表**：为兼容 1.20.5/1.21.9 的常量改名，`aliases.yml` 与内置别名值允许 ID 列表，按运行服务端有效物品选择；不依赖服务端兼容改写。
 4. **命令即时同步配方书**：调用 `discoverRecipe`/`undiscoverRecipe`，让在线玩家在 add/delete 后立即在工作台配方书看到/看不到变化，无需等待重进（服务端全局匹配本来即生效）。
 5. **Tab 补全更贴近输入**：结构内补全保留当前参数中结构前缀（例如把 `{[皮革,下` 补成 `{[皮革,下界合金锭`），且在含空格的结构里定位到正在输入的那一格；产物补全优先中文名。
-6. **测试专用语言地址覆盖**：`MojangLanguageClient` 支持 `-Drainyrecipe.language.manifestUrl` 与 `-Drainyrecipe.language.resourcesBaseUrl`，默认真实 Mojang 地址，仅用于自动化测试模拟下载/断网，不改变用户默认行为。
+6. **内置全版本压缩语言包（替代联网下载）**：不仅打包当前版本语言文件，而是按“公共 base + 版本标记列表 + 版本增量 overrides + gzip”合并全部 1.20.1+ 正式版官方译名；公共译名只存一份，当前包约 26 KB，启动零网络请求，同时保留管理员手动 `zh_cn.json` 覆盖能力。
 7. **`info`/`list` 同时显示英文 ID**：中文名后附英文 ID，便于重名/旧别名排查和跨语言管理员核对。
 8. **非物品旧名称审计产物**：把被移除的 129 个旧常量名称单列在 `docs/alias-audit.md`，而不是直接丢掉；便于需要确认旧名称去向的人核对。
 
 ## 实际测试结果
 
-- 单元测试：`./gradlew test`，33 个测试全部通过（Gradle 9.6.1、JDK 17、Windows）。新增/修改覆盖解析器、名称校验、名称查找优先级/歧义、别名资源、语言 JSON、Paper 26.x 版本提取、配置读写/回滚/迁移/补写 ID。
-- 语言数据冒烟：Paper 1.20.1 build 196 / Java 17 上 3/3 通过，覆盖首次下载校验并写版本缓存、断网读缓存（不联网）、无缓存断网不崩溃且英文 ID 仍可增删查。
-- 服务端冒烟：23 项通过、0 失败、3 项未测；同一正式 jar 与独立辅助校验插件真实启动无头服务端，执行添加/空格结构/数量/无序/2×2 裁剪/错误输入/list/info/delete/reload/重启/配方形状与原料/产物数量与 `Bukkit.getCraftingRecipe` 匹配断言，并扫描插件异常。
+- 单元测试：`./gradlew test`，36 个测试全部通过（Gradle 9.6.1、JDK 17、Windows）。覆盖解析器、名称校验、名称查找优先级/歧义、别名资源、内置语言包版本标记/增量选择、实际资源离线解析常用名称、手动 `zh_cn.json` 覆盖、Paper 26.x 版本提取、配置读写/回滚/迁移/补写 ID。
+- 内置语言包：24 个正式版标记（1.20.1～26.4）、2807 条基础译名、25,622 字节 gzip 资源已打进正式 jar；Paper 1.20.1 与 26.4 启动日志确认使用“内置合并语言包”，日志中无任何插件联网下载/缓存读取行为，中文配方与辅助插件断言全部通过。
+- 服务端冒烟：使用内置语言包的新 jar 全量重跑，23 项通过、0 失败、3 项未测；同一正式 jar 与独立辅助校验插件真实启动无头服务端，执行添加/空格结构/数量/无序/2×2 裁剪/错误输入/list/info/delete/reload/重启/配方形状与原料/产物数量与 `Bukkit.getCraftingRecipe` 匹配断言，并扫描插件异常。
   - Paper 通过：1.20.1、1.20.2、1.20.4、1.20.5、1.20.6、1.21、1.21.1、1.21.3、1.21.4、1.21.5、1.21.6、1.21.7、1.21.8、1.21.9、1.21.10、1.21.11、26.1.1、26.1.2、26.2、26.3、26.4。
   - Spigot 通过：1.20.1、26.4（Spigot BuildTools 分别构建，Java 17 / Java 25）。
   - 未测：1.20.3、1.21.2、26.1。原因：没有对应 Paper 构建；用 BuildTools 回退时分别被映射到 1.20.4、1.21.3、26.1.2（已核对 `BuildData/info.json` 与产物），无法得到准确目标版本的服务端，故不冒充通过。

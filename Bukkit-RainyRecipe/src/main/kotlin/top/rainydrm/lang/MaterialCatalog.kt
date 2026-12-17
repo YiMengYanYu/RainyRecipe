@@ -14,7 +14,6 @@ class MaterialCatalog(private val logger: Logger) {
     private data class State(
         val resolver: NameResolver,
         val officialDisplay: Map<String, String>,
-        val languageLoaded: Boolean,
         val completionNames: List<String>,
     )
 
@@ -30,13 +29,11 @@ class MaterialCatalog(private val logger: Logger) {
     private var customAliases: Map<String, List<String>> = emptyMap()
     private var officialNames: Map<String, List<String>> = emptyMap()
     private var officialDisplay: Map<String, String> = emptyMap()
-    private var languageLoaded: Boolean = false
 
     @Volatile
     private var state: State = State(
         resolver = NameResolver(emptyMap(), emptyMap(), emptyMap(), validItemIds),
         officialDisplay = emptyMap(),
-        languageLoaded = false,
         completionNames = validItemIds.sorted(),
     )
 
@@ -89,16 +86,8 @@ class MaterialCatalog(private val logger: Logger) {
         }
         officialNames = names.mapValues { (_, ids) -> ids.distinct() }
         officialDisplay = display
-        languageLoaded = true
         rebuild()
         logger.info("已加载中文语言数据：${officialDisplay.size} 个物品译名")
-    }
-
-    fun clearLanguage() {
-        officialNames = emptyMap()
-        officialDisplay = emptyMap()
-        languageLoaded = false
-        rebuild()
     }
 
     private fun rebuild() {
@@ -117,14 +106,11 @@ class MaterialCatalog(private val logger: Logger) {
         state = State(
             resolver = resolver,
             officialDisplay = officialDisplay,
-            languageLoaded = languageLoaded,
             completionNames = completions.toList(),
         )
     }
 
     fun resolve(query: String): NameResolution = state.resolver.resolve(query)
-
-    fun hasLanguage(): Boolean = state.languageLoaded
 
     fun normalizeId(input: String): String = NameResolver.normalizeId(input)
 
