@@ -1,0 +1,62 @@
+# 由 tools/generate_aliases.py 从旧版 MaterialMap 自动生成，请勿手工修改。
+# 这里只保存与官方译名不一致、或官方译名无法唯一确定物品的旧名称。
+# 值可以是英文 ID，也可以是按优先级排列的 ID 列表（用于适配改名物品）。
+aliases:
+  "黏土块": clay
+  "海岸盔甲纹饰": coast_armor_trim_smithing_template
+  "苦力怕盾徽": creeper_banner_pattern
+  "沙丘盔甲纹饰": dune_armor_trim_smithing_template
+  "眼眸盔甲纹饰": eye_armor_trim_smithing_template
+  "花朵盾徽": flower_banner_pattern
+  "地球": globe_banner_pattern
+  "雇主盔甲纹饰": host_armor_trim_smithing_template
+  "锁链": [iron_chain, chain]
+  "Mojang盾徽": mojang_banner_pattern
+  "C418-11": music_disc_11
+  "C418-13": music_disc_13
+  "SamuelÅberg-5": music_disc_5
+  "C418-blocks": music_disc_blocks
+  "C418-cat": music_disc_cat
+  "C418-chirp": music_disc_chirp
+  "C418-far": music_disc_far
+  "C418-mal": music_disc_mall
+  "C418-mellohi": music_disc_mellohi
+  "LenaRaine-otherside": music_disc_otherside
+  "LenaRaine-Pigstep": music_disc_pigstep
+  "LenaRaine-Relic": music_disc_relic
+  "C418-stal": music_disc_stal
+  "C418-strad": music_disc_strad
+  "C418-wait": music_disc_wait
+  "C418-ward": music_disc_ward
+  "下界合金升级": netherite_upgrade_smithing_template
+  "猪鼻": piglin_banner_pattern
+  "牧民盔甲纹饰": raiser_armor_trim_smithing_template
+  "肋骨盔甲纹饰": rib_armor_trim_smithing_template
+  "哨兵盔甲纹饰": sentry_armor_trim_smithing_template
+  "塑造盔甲纹饰": shaper_armor_trim_smithing_template
+  "幽静盔甲纹饰": silence_armor_trim_smithing_template
+  "头颅盾徽": skull_banner_pattern
+  "猪鼻盔甲纹饰": snout_armor_trim_smithing_template
+  "尖塔盔甲纹饰": spire_armor_trim_smithing_template
+  "潮汐盔甲纹饰": tide_armor_trim_smithing_template
+  "鳞甲": [turtle_scute, scute]
+  "恼鬼盔甲纹饰": vex_armor_trim_smithing_template
+  "监守盔甲纹饰": ward_armor_trim_smithing_template
+  "涂蜡铜块": waxed_copper_block
+  "涂蜡切制铜块": waxed_cut_copper
+  "涂蜡切制铜台阶": waxed_cut_copper_slab
+  "涂蜡切制铜楼梯": waxed_cut_copper_stairs
+  "斑驳的涂蜡铜块": waxed_exposed_copper
+  "斑驳的涂蜡切制铜块": waxed_exposed_cut_copper
+  "斑驳的涂蜡切制铜台阶": waxed_exposed_cut_copper_slab
+  "斑驳的涂蜡切制铜楼梯": waxed_exposed_cut_copper_stairs
+  "氧化的涂蜡铜块": waxed_oxidized_copper
+  "氧化的涂蜡切制铜块": waxed_oxidized_cut_copper
+  "氧化的涂蜡切制铜台阶": waxed_oxidized_cut_copper_slab
+  "氧化的涂蜡切制铜楼梯": waxed_oxidized_cut_copper_stairs
+  "锈蚀的涂蜡铜块": waxed_weathered_copper
+  "锈蚀的涂蜡切制铜块": waxed_weathered_cut_copper
+  "锈蚀的涂蜡切制铜台阶": waxed_weathered_cut_copper_slab
+  "锈蚀的涂蜡切制铜楼梯": waxed_weathered_cut_copper_stairs
+  "向导盔甲纹饰": wayfinder_armor_trim_smithing_template
+  "荒野盔甲纹饰": wild_armor_trim_smithing_template
