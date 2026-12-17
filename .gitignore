@@ -41,3 +41,17 @@ bin/
 ### Mac OS ###
 .DS_Store
 /.idea/
+
+### Local build/test caches (server jars, JDKs, downloaded language files) ###
+/.tools/
+__pycache__/
+*.pyc
+/BuildTools.log.txt
+
+### Local-only smoke test code / helpers / results (must not be committed) ###
+/smoke-helper/
+/tools/smoke_lib.py
+/tools/smoke_test.py
+/tools/language_smoke_test.py
+/docs/smoke-results.md
+/docs/language-smoke-results.md
